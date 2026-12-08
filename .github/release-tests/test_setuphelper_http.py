@@ -97,10 +97,9 @@ class StableLookupHTTPTests(unittest.TestCase):
 
     def test_write_to_lookup_endpoint_rejected_before_execution(self):
         with patch.object(publisher.subprocess, "run") as run:
+            client = publisher.SetupHelperGitHub("victron-venus/inverter-climate")
             with self.assertRaises(publisher.ReleaseError):
-                publisher.SetupHelperGitHub("victron-venus/inverter-climate").request(
-                    publisher.LATEST_RELEASE_PATH, "POST", {}
-                )
+                client.request(publisher.LATEST_RELEASE_PATH, "POST", {})
         run.assert_not_called()
 
 
