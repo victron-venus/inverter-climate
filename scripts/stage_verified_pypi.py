@@ -65,11 +65,26 @@ def check_metadata(path: Path, version: str) -> None:
     require(versions == [version], "Distribution metadata has the wrong version")
 
 
+def confined_output(output: Path) -> Path:
+    """Constrain the staged export to the checkout before any filesystem write."""
+    root = ROOT.resolve(strict=True)
+    candidate = output if output.is_absolute() else Path.cwd() / output
+    if any(part == ".." for part in candidate.parts):
+        raise ReleaseError("Staging output must not traverse parent directories")
+    resolved = candidate.resolve()
+    require(
+        resolved.is_relative_to(root) and resolved != root,
+        "Staging output must stay inside the checkout",
+    )
+    return resolved
+
+
 def stage(tag: str, output: Path) -> str:
     """Export only policy-selected distributions after all original checks pass."""
     require(
         not output.exists() and not output.is_symlink(), "Staging output must not already exist"
     )
+    output = confined_output(output)
     policy = json.loads((ROOT / ".release-policy.json").read_text())
     require(policy["repository"] == REPOSITORY, "Unexpected publication repository")
     with tempfile.TemporaryDirectory(prefix="verified-pypi-source-") as temp:
