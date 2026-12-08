@@ -158,7 +158,7 @@ class Config:
 
     @classmethod
     def load(cls, path: str) -> "Config":
-        with open(path, "rb") as stream:
+        with open(path, "rb") as stream:  # NOSONAR - operator-selected local config
             data = tomllib.load(stream)
         if set(data) - {"service", "policy", "energy", "device"}:
             raise ValueError("unknown configuration section")
