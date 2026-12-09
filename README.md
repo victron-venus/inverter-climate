@@ -1,10 +1,14 @@
 # inverter-climate
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/15468/badge)](https://www.bestpractices.dev/en/projects/15468)
+[![Fuzzing: RC only](https://img.shields.io/badge/Fuzzing-RC%20only-blue)](docs/fuzzing.md)
+
 Energy-aware climate coordination **on Venus OS**, using local **D-Bus** and
 **Home Assistant**. Google Nest remains connected through Home Assistant's
 existing integration; this package needs no Google credentials or additional
 Google project. A small supervised Python process runs beside the existing
-Venus services, including on Raspberry Pi 3. It makes no D-Bus writes.
+Venus services, including on Raspberry Pi 3. It reads system energy over D-Bus
+and exposes optional native thermostat controls.
 
 The first use case is a gas furnace that consumes approximately **500 W of
 electricity while heating**. Gas supplies the heat; electricity runs the furnace
@@ -12,8 +16,10 @@ and associated equipment. This service can shift useful heating toward measured
 solar export. It does **not** measure gas usage, guarantee financial savings, or
 create a reason to burn additional gas just to consume electricity.
 
-**Observation mode is the default.** It records what it would do without
-changing the thermostat. Only explicit `mode = "active"` enables setpoint writes.
+**Observation mode is the default.** Automatic preheating only writes when
+`mode = "active"`. Separately, `[device] control_enabled = true` enables explicit
+user commands from the native Switch pane. Both forms of control are disabled
+by default; enabling manual controls does not enable automatic preheating.
 
 ## Connections
 
@@ -21,6 +27,7 @@ changing the thermostat. Only explicit `mode = "active"` enables setpoint writes
 flowchart LR
   subgraph Venus[Venus OS / Raspberry Pi]
     DBus[Local system D-Bus] --> Climate[inverter-climate]
+    GUI[GUI v2 / VRM Remote Console] -->|Manual controls| Climate
   end
   Climate <-->|State and temperature setpoint| HA[Home Assistant]
   HA <-->|Existing Nest integration| Google[Google Nest]
@@ -68,13 +75,32 @@ replaces its old source directory.
 
 The native daemon publishes **Inverter Climate** as a supported Venus temperature
 device, with `TemperatureType = 3` (Room). The stock GUI shows the thermostat's
-measured room temperature and device metadata. It does not provide a custom
-thermostat control panel. HA continues to provide the Nest connection.
+measured room temperature and device metadata. Its standard **Switch pane** can
+also display a temperature slider and a **Heating mode** dropdown (`Off` / `Heat`).
+These controls use Victron's Switchable Output API on the same temperature
+service and work through GUI v2 and VRM Remote Console without GUI patches.
+HA continues to provide the Nest connection.
 
 The service name is `com.victronenergy.temperature.inverter_climate_<identity>`.
 The suffix is a stable hash, not the private HA address or entity name. Local
 settings persist the device instance and custom display name across upgrades.
-Only the custom name is writable; telemetry cannot change the thermostat.
+The custom name and the explicitly enabled Switch pane controls are writable;
+temperature and climate telemetry remain read-only. Upgrading does not enable
+controls or change the device identity or its temperature history.
+
+To enable manual controls, add `control_enabled = true` to the existing
+`[device]` section of the private native configuration and restart the service.
+Keep `mode = "observe"` when only manual control is wanted. GUI v2 1.2.40 provides
+the supported controls; the classic GUI has no equivalent Switch pane.
+
+The slider uses the thermostat's advertised limits and temperature step, with
+automatic conversion between Celsius and Fahrenheit. `Off` hides the slider
+when Nest has no target temperature, while the mode dropdown remains available
+to select `Heat`. Manual requests run serially outside the D-Bus thread. D-Bus readback remains
+the last HA observation; the stock GUI may briefly show a requested value while
+waiting, which is not confirmation. Pending,
+stale or unsupported controls are unavailable. The temperature device remains
+visible while the thermostat is off.
 
 The supported `/Temperature` path is in degrees Celsius. Read-only `/Climate/*`
 extensions describe the target, HVAC mode/action, coordination state and
@@ -117,7 +143,9 @@ Private environment variables:
 Base URLs must be origins, optionally ending in `/`; proxy path prefixes are not
 supported in this version. HTTPS certificate validation stays enabled, redirects
 are rejected and environment proxies are ignored. HTTP is supported for a trusted
-local network. Tokens are sent only to the explicitly configured origin.
+local network. Tokens are sent only to the explicitly configured origin. The same
+TLS connection also checks every verified certificate, including its trust
+anchor, against the documented [public-key minimums](docs/tls-policy.md).
 
 ## Policy
 
@@ -128,7 +156,8 @@ example to review for your household, not a universal heating recommendation.
 1. Respect the existing thermostat target as the baseline. Only `heat` mode,
    `idle`/`heating` action, no preset, and target-temperature capability qualify.
    `off`, cooling, heat/cool ranges, eco presets, and unavailable devices receive
-   no new boost. The service never changes HVAC mode or switches furnace power.
+   no new boost. The automatic policy never changes HVAC mode or switches furnace
+   power. Explicit Switch pane commands can select `Heat` or `Off` through HA.
 2. Require a valid energy observation for solar, grid power, battery power and
    state of charge. Native mode reads one coherent root snapshot from
    `com.victronenergy.system`, checking the service owner around the read.
@@ -163,6 +192,14 @@ even when additional solar generation could be available. These are deliberate
 limits for initial observation, to be improved with measured evidence.
 
 ## Commands and recovery
+
+Explicit Switch pane commands have a separate identity-bound journal beside the
+ownership journal (`state.json.manual` with the default native paths). Only one
+command is sent at a time. A manual request relinquishes a confirmed automatic
+boost and starts the configured manual hold. An unresolved automatic command
+temporarily blocks manual commands. An unresolved manual command blocks further
+commands and automation across restarts, including when manual control has been
+disabled. Fresh observations resolve its outcome; restarting never resends it.
 
 Before a service call, re-read the thermostat and persist the exact command
 intent atomically. A later observed setpoint confirms the command. A timeout or
@@ -243,3 +280,26 @@ Repository infrastructure is owned by the isolated
 - [Victron GX Opportunity Loads](https://www.victronenergy.com/media/pg/Cerbo_GX/en/gx-opportunity-loads.html)
 
 This is an independent integration using the documented Venus D-Bus interface.
+
+## Related Projects
+
+- [inverter-control](https://github.com/victron-venus/inverter-control) — ESS grid-zero controller; thermostat coordination remains a separate service.
+- [dbus-emporia-vue](https://github.com/victron-venus/dbus-emporia-vue) — optional AC-load telemetry for measured household circuits; required sources are selected explicitly in climate configuration.
+- [SetupHelper](https://github.com/victron-venus/SetupHelper) — Venus OS package-management helpers; use this project’s native installation guide for its lifecycle.
+- [venus-os-observability](https://github.com/victron-venus/venus-os-observability) — optional Venus D-Bus metrics and diagnostics.
+
+Browse the [public project catalog](https://victron-venus.github.io/#projects)
+for other Venus OS packages and companion tools. Each project documents its own
+installation, compatibility and release requirements.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for reports, development checks and pull requests,
+[SECURITY.md](SECURITY.md) for private vulnerability reporting and deployment trust boundaries,
+and the [OpenSSF evidence index](docs/openssf-evidence.md) for assessment references and remaining verification.
+
+## Release-candidate fuzzing
+
+The real Climate parser and temperature-command validator receive synthetic thermostat observations. Accepted ranges, step sizes and commands must be finite and bounded. No thermostat, Home Assistant or D-Bus action is performed.
+
+[RC-only fuzzing policy, local reproduction and failure handling](docs/fuzzing.md).
