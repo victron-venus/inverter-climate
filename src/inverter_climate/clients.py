@@ -13,6 +13,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from .tls_policy import verified_context
+
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 _CLIMATE_ENTITY = re.compile(r"climate\.[a-z0-9_]+", flags=re.ASCII)
 
@@ -111,7 +113,7 @@ class _JsonClient:
             },
             timeout=timeout_seconds,
             transport=transport,
-            verify=True,
+            verify=verified_context() if transport is None else True,
             follow_redirects=False,
             trust_env=False,
         )
@@ -151,7 +153,7 @@ class _JsonClient:
                     chunks.extend(chunk)
                 try:
                     return json.loads(chunks, parse_constant=_reject_nonfinite_json)
-                except (ValueError, UnicodeError, RecursionError):
+                except (ValueError, RecursionError):
                     raise IntegrationError(f"{self._label} returned invalid JSON.") from None
         except httpx.HTTPError:
             raise IntegrationError(f"{self._label} request failed or timed out.") from None
@@ -220,6 +222,19 @@ class HomeAssistantClient(_JsonClient):
             "POST",
             "api/services/climate/set_temperature",
             body={"entity_id": entity_id, "temperature": temperature},
+        )
+        if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
+            raise IntegrationError("Home Assistant returned an invalid service response.")
+
+    def set_hvac_mode(self, entity_id: str, mode: str) -> None:
+        """Request one explicit Heat/Off change; never infer a toggle or retry."""
+        entity_id = _entity_id(entity_id)
+        if not isinstance(mode, str) or mode not in ("heat", "off"):
+            raise IntegrationError("HVAC mode must be heat or off.")
+        result = self._request(
+            "POST",
+            "api/services/climate/set_hvac_mode",
+            body={"entity_id": entity_id, "hvac_mode": mode},
         )
         if not isinstance(result, list) or any(not isinstance(item, dict) for item in result):
             raise IntegrationError("Home Assistant returned an invalid service response.")
