@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 publisher = importlib.import_module("publish_setuphelper")
 packager = importlib.import_module("package_release")
 versions = importlib.import_module("version_plan")
+release_control = importlib.import_module("release_control")
 
 
 def command(path, *args):
@@ -168,18 +169,17 @@ def test_missing_latest_branch_uses_shared_ref_transport(monkeypatch):
     calls = []
 
     def response(arguments, **kwargs):
-        calls.append(arguments)
+        calls.append(list(arguments))
         assert "--include" in arguments
-        return subprocess.CompletedProcess(
-            arguments, 1, b"HTTP/2.0 404 Not Found\r\n\r\n{}", b"gh: Not Found (HTTP 404)"
+        return release_control.ProcessResult(
+            tuple(arguments), 1, b"HTTP/2.0 404 Not Found\r\n\r\n{}", b"gh: Not Found (HTTP 404)"
         )
 
-    monkeypatch.setattr(publisher.subprocess, "run", response)
+    monkeypatch.setattr(release_control, "run_process", response)
     client = publisher.SetupHelperGitHub("victron-venus/inverter-climate")
     assert client.optional("git/ref/heads/latest") is None
-    assert calls == [
+    assert [call[1:] for call in calls] == [
         [
-            "gh",
             "api",
             "--hostname",
             "github.com",
@@ -198,11 +198,11 @@ def test_latest_branch_metadata_uses_shared_ref_transport(monkeypatch):
     def response(arguments, **kwargs):
         assert arguments[-1] == "repos/victron-venus/inverter-climate/git/ref/heads/latest"
         assert "--include" in arguments
-        return subprocess.CompletedProcess(
-            arguments, 0, b"HTTP/2.0 200 OK\r\n\r\n" + json.dumps(body).encode(), b""
+        return release_control.ProcessResult(
+            tuple(arguments), 0, b"HTTP/2.0 200 OK\r\n\r\n" + json.dumps(body).encode(), b""
         )
 
-    monkeypatch.setattr(publisher.subprocess, "run", response)
+    monkeypatch.setattr(release_control, "run_process", response)
     client = publisher.SetupHelperGitHub("victron-venus/inverter-climate")
     assert client.optional("git/ref/heads/latest") == body
 
