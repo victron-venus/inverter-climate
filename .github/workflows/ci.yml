@@ -1,4 +1,5 @@
 name: CI
+
 on:
   workflow_call:
     inputs:
@@ -9,43 +10,41 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write  # NOSONAR - a caller may only grant what the called workflow declares at top level; the ladder reads tier conclusions and cancels starved tiers
 jobs:
   test:
     if: ${{ github.event_name == 'workflow_dispatch' || inputs.run-heavy-tests }}
     name: Python ${{ matrix.python }}
-    runs-on: ${{ fromJSON((vars.CI_RUNNER_MODE == 'self-hosted' || vars.CI_RUNNER_MODE == 'k3s') && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && (vars.CI_RUNNER_LABELS || '[]') || '["ubuntu-latest"]') }}
-    timeout-minutes: 20
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/runner-ladder.yml@e7396c56d92fadf8779efca2dc1b8164e364b977
     strategy:
       matrix:
         python: ['3.12', '3.13', '3.15']
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - run: 'python -m pip install --require-hashes --only-binary=:all: -r .github/requirements-bootstrap.txt'
-      - run: uv sync --frozen --no-build --no-dev --group checks --python "${{ matrix.python }}" --no-python-downloads
-      - run: uv run --no-sync --no-build ruff check .
-      - run: uv run --no-sync --no-build ruff format --check .
-      - run: uv run --no-sync --no-build pytest
-      - run: uv build
-      - name: Build native Venus OS bundle
-        if: matrix.python == '3.12'
-        run: bash scripts/build-venus-bundle.sh
-      - name: Upload native Venus OS bundle
-        if: matrix.python == '3.12'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: inverter-climate-venus
-          path: |
-            dist/inverter-climate-venus.tar.gz
-            dist/inverter-climate-venus.tar.gz.sha256
-          if-no-files-found: error
+    permissions:
+      contents: read
+      actions: write
+    with:
+      # One ladder per leg: each interpreter keeps its own check name, and the
+      # leg is the unit that fails over, so no interpreter is dropped or run
+      # twice on the same provider.
+      gate-name: Python ${{ matrix.python }}
+      python-version: ${{ matrix.python }}
+      suite-timeout-minutes: 20
+      setup-command: >-
+        python -m pip install --require-hashes --only-binary=:all: -r .github/requirements-bootstrap.txt
+      suite-command: |
+        uv sync --frozen --no-build --no-dev --group checks --python "${{ matrix.python }}" --no-python-downloads
+        uv run --no-sync --no-build ruff check .
+        uv run --no-sync --no-build ruff format --check .
+        uv run --no-sync --no-build pytest
+        uv build
+        if [ "${{ matrix.python }}" = '3.12' ]; then
+          bash scripts/build-venus-bundle.sh
+        fi
+      artifact-name: ${{ matrix.python == '3.12' && 'inverter-climate-venus' || '' }}
+      artifact-path: |
+        dist/inverter-climate-venus.tar.gz
+        dist/inverter-climate-venus.tar.gz.sha256
+      artifact-if-no-files-found: error
   codeql:
     name: CodeQL
     runs-on: ${{ fromJSON((vars.CI_RUNNER_MODE == 'self-hosted' || vars.CI_RUNNER_MODE == 'k3s') && ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && (vars.CI_RUNNER_LABELS || '[]') || '["ubuntu-latest"]') }}
