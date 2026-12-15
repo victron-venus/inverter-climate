@@ -1,5 +1,6 @@
 """Exercise package entrypoints with the SetupHelper 9.3 lifecycle contract offline."""
 
+import json
 import os
 import shutil
 import stat
@@ -85,7 +86,11 @@ def setup_action(root, source, *arguments, success=True):
 
 
 def test_package_metadata_matches_setuphelper_discovery_contract():
-    assert (PROJECT / "version").read_text().startswith("v")
+    # The build stamps the tagged identity over the authored base, so the device
+    # sees a v-prefixed version because the declaration presents it that way.
+    policy = json.loads((PROJECT / ".release-policy.json").read_text())
+    declaration = next(item for item in policy["versioning"]["files"] if item["path"] == "version")
+    assert declaration.get("prefix") == "v"
     assert (PROJECT / "gitHubInfo").read_text().strip() == "victron-venus:latest"
     assert (PROJECT / "GUI_V1_NOT_REQUIRED").is_file()
     assert (PROJECT / "packageDependencies").read_text().strip() == "SetupHelper installed"
