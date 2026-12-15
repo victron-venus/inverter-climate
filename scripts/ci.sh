@@ -9,7 +9,7 @@ uv run --no-sync --no-build ruff check .
 uv run --no-sync --no-build ruff format --check .
 uv run --no-sync --no-build pytest
 uv build
-uv run --no-sync --no-build python scripts/version_plan.py check-base
+uv run --no-sync --no-build python scripts/version_state.py check
 uv run --no-sync --no-build python scripts/workflow_contracts.py
 uv run --no-sync --no-build python -m unittest discover -s .github/release-tests -p 'test_*.py'
 bash scripts/build-venus-bundle.sh
