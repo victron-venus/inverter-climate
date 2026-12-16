@@ -1,5 +1,5 @@
-# renovate: datasource=docker depName=ghcr.io/astral-sh/uv currentValue=0.13.15
-FROM ghcr.io/astral-sh/uv@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
+# renovate: datasource=docker depName=ghcr.io/astral-sh/uv currentValue=0.13.16
+FROM ghcr.io/astral-sh/uv@sha256:492bbd8e3e2c99944a4c1d7b27710e89394d969552b744997797029223094c09 AS uv
 # renovate: datasource=docker depName=python currentValue=3.15-slim
 FROM python@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS build
 COPY --from=uv /uv /usr/local/bin/uv
