@@ -15,7 +15,7 @@ jobs:
   test:
     if: ${{ github.event_name == 'workflow_dispatch' || inputs.run-heavy-tests }}
     name: Python ${{ matrix.python }}
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/runner-ladder.yml@ef16a77cdbcd5b8e3073c91fcba7dc0dc2694a5d
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/runner-ladder.yml@fb3079095ed6bd29b80a24247c3aca898e0325ba
     strategy:
       matrix:
         python: ['3.12', '3.13', '3.15']
