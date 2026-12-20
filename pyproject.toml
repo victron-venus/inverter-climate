@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "inverter-climate"
-version = "0.4.6"
+version = "0.4.8"
 description = "Energy-aware climate coordination through Home Assistant and Victron"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,8 +16,8 @@ inverter-climate = "inverter_climate.service:main"
 
 [dependency-groups]
 # Workflow-only PyYAML is not needed by the runtime checks on newer Python versions.
-checks = ["pytest>=8.3,<10", "ruff>=0.11,<1", "cryptography==50.0.2"]
-dev = [{include-group = "checks"}, "PyYAML==6.0.3"]
+checks = ["pytest>=8.3,<10", "ruff>=0.11,<1", "cryptography==51.0.1"]
+dev = [{include-group = "checks"}, "PyYAML==6.0.5"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

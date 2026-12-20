@@ -701,7 +701,7 @@ class DbusDevicePublisher:
             self._pending = (self._clock(), snapshot)
 
     def _make_dispatch(self, device, loop, last_update, last_connected, stale):
-        def dispatch():
+        def dispatch():  # NOSONAR - GLib timeout callback returns True on every path
             nonlocal last_update, last_connected, stale
             try:
                 if self._stop.is_set() or self._failed:
