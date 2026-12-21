@@ -1,6 +1,21 @@
 # Changelog
 
-## [0.4.8] - Unreleased
+## [0.4.9] - Unreleased
+
+### Changed
+
+- chore(deps): refresh pip-compile outputs application dependencies (#199)
+- chore(deps): update github actions and reusable workflows (#195)
+
+### Upgrade
+
+TODO(release-owner)
+
+### Security
+
+TODO(release-owner)
+
+## [0.4.8] - 2026-12-20
 
 ### Changed
 
