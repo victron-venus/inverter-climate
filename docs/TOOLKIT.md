@@ -3,7 +3,7 @@
 ## Selective toolkit maintenance
 
 The existing vendored baseline is retained. The following behavior-preserving
-changes are backported from [toolkit ba1e3e7](https://github.com/victron-venus/venus-os-ci-toolkit/commit/ba1e3e7810783dca5ba6dec85274e2df60bdeef1):
+changes are backported from [toolkit 6f58bc1](https://github.com/victron-venus/venus-os-ci-toolkit/commit/6f58bc1f401015750a5e5cf2c3cb6ce4a0410432):
 
 - ASCII-only NIGHTLY identity pattern.
 - Prepare exception-test fixtures before entering the expected-error assertion.
